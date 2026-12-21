@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Absensi Wajah</title>
+<style>
+:root{--bg:#f4f6f8;--card:#fff;--ink:#16202a;--mut:#667685;--line:#dfe5ea;--pri:#0f766e;--pri2:#0b5d57;--bad:#b42318;--warn:#b54708;--ok:#067647}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--bg);color:var(--ink)}
+.hide{display:none!important}
+header{background:var(--card);border-bottom:1px solid var(--line);padding:12px 20px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;position:sticky;top:0;z-index:5}
+header h1{font-size:17px;margin:0;flex:1}
+header .who{color:var(--mut)}
+main{max-width:1100px;margin:0 auto;padding:18px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px}
+.card h2{font-size:15px;margin:0 0 12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:16px}
+@media(max-width:800px){.grid2{grid-template-columns:1fr}}
+button,.btn{font:inherit;border:1px solid var(--line);background:#fff;border-radius:8px;padding:8px 14px;cursor:pointer;color:var(--ink)}
+button:hover{background:#f0f3f5}
+button.pri{background:var(--pri);border-color:var(--pri);color:#fff}button.pri:hover{background:var(--pri2)}
+button.bad{color:var(--bad)}
+button:disabled{opacity:.45;cursor:not-allowed}
+input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;width:100%;background:#fff}
+label{display:block;font-size:13px;color:var(--mut);margin:10px 0 4px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:end}.row>*{flex:1;min-width:130px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mut);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
+.scroll{overflow-x:auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.stat{border:1px solid var(--line);border-radius:10px;padding:10px 12px}.stat b{display:block;font-size:22px}.stat span{color:var(--mut);font-size:12px}
+.cam{position:relative;background:#0b1217;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+.cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.cam .msg{position:absolute;left:0;right:0;bottom:0;padding:8px 12px;background:rgba(0,0,0,.6);color:#fff;font-size:13px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.actions button{padding:12px}
+.clock{font-size:28px;font-weight:700}
+.tag{display:inline-block;padding:2px 8px;border-radius:99px;font-size:12px;background:#eef2f5}
+.tag.ok{background:#dcfae6;color:var(--ok)}.tag.bad{background:#fee4e2;color:var(--bad)}.tag.warn{background:#fef0c7;color:var(--warn)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap}.tabs button.on{background:var(--pri);color:#fff;border-color:var(--pri)}
+#login{max-width:380px;margin:12vh auto;padding:0 18px}
+#toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:#16202a;color:#fff;padding:10px 16px;border-radius:10px;z-index:50;max-width:90vw}
+#toast.err{background:var(--bad)}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:grid;place-items:center;z-index:20;padding:16px}
+.modal .card{width:min(520px,100%)}
+a{color:var(--pri)}
+.note{color:var(--mut);font-size:13px}
+</style>
+</head>
+<body>
+
+<!-- LOGIN -->
+<div id="login" class="hide">
+  <div class="card">
+    <h2 style="font-size:20px">Absensi Wajah</h2>
+    <p class="note" style="margin-top:-6px">Masuk dengan akun yang dibuat admin.</p>
+    <form id="fLogin">
+      <label for="lu">Username</label><input id="lu" autocomplete="username" required>
+      <label for="lp">Password</label><input id="lp" type="password" autocomplete="current-password" required>
+      <button class="pri" style="width:100%;margin-top:16px" id="bLogin">Login</button>
+    </form>
+    <form id="fOtp" class="hide">
+      <h2 id="otpJudul" style="font-size:17px"></h2>
+      <p class="note" id="otpHint"></p>
+      <div id="otpSetup" class="hide">
+        <p class="note">1. Pasang aplikasi <b>Google Authenticator</b> di HP (Microsoft Authenticator atau Authy juga bisa).<br>2. Pilih <b>Tambah akun</b> lalu <b>Pindai kode QR</b>.<br>3. Ketik 6 angka yang muncul di bawah ini.</p>
+        <div id="qr" style="display:grid;place-items:center;padding:12px;background:#fff;border:1px solid var(--line);border-radius:10px"></div>
+        <p class="note">Tidak bisa memindai? Ketik kunci ini manual: <code id="otpKey" style="word-break:break-all;user-select:all"></code></p>
+      </div>
+      <label for="otpKode">Kode 6 angka</label>
+      <input id="otpKode" inputmode="numeric" autocomplete="one-time-code" maxlength="7" required>
+      <button class="pri" style="width:100%;margin-top:16px" id="bOtp">Verifikasi</button>
+      <button type="button" style="width:100%;margin-top:8px" id="otpBatal">Kembali</button>
+    </form>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hide">
+  <header>
+    <h1>Absensi Wajah</h1>
+    <span class="who" id="who"></span>
+    <button id="bPass">Ganti password</button>
+    <button id="bLogout">Logout</button>
+  </header>
+
+  <!-- KARYAWAN -->
+  <main id="vUser" class="hide">
+    <div class="grid2">
+      <section class="card">
+        <div class="row" style="align-items:center"><div class="clock" id="clock">--:--:--</div><div id="tgl" class="note" style="text-align:right"></div></div>
+        <div class="cam" style="margin-top:12px"><video id="vid" autoplay playsinline muted></video><div class="msg" id="camMsg">Memuat…</div></div>
+        <div id="enrollBox" class="hide" style="margin-top:12px">
+          <p class="note">Wajah Anda belum terdaftar. Hadapkan wajah ke kamera di tempat terang, lalu daftarkan.</p>
+          <button class="pri" id="bEnrollSelf" style="width:100%">Daftarkan wajah saya</button>
+        </div>
+        <div class="actions" id="actBox">
+          <button class="pri" data-t="masuk">Jam Masuk</button>
+          <button data-t="pulang">Jam Pulang</button>
+          <button data-t="istirahatMulai">Mulai Istirahat</button>
+          <button data-t="istirahatSelesai">Selesai Istirahat</button>
+        </div>
+      </section>
+      <section class="card">
+        <h2>Status hari ini</h2>
+        <div id="today"></div>
+        <h2 style="margin-top:18px">Ajukan cuti</h2>
+        <form id="fCuti">
+          <div class="row"><div><label for="cm">Mulai</label><input id="cm" type="date" required></div><div><label for="cs">Selesai</label><input id="cs" type="date" required></div></div>
+          <label for="cj">Jenis</label><select id="cj"><option>Cuti Tahunan</option><option>Sakit</option><option>Izin</option><option>Lainnya</option></select>
+          <label for="ca">Alasan</label><textarea id="ca" rows="2" required></textarea>
+          <button class="pri" style="margin-top:12px">Kirim pengajuan</button>
+        </form>
+      </section>
+    </div>
+    <section class="card">
+      <div class="row" style="align-items:center"><h2 style="flex:3;margin:0">Rekap bulanan</h2><input type="month" id="uBulan" style="max-width:180px"></div>
+      <div class="stats" id="uStats" style="margin:14px 0"></div>
+      <div class="scroll"><table><thead><tr><th>Tanggal</th><th>Masuk</th><th>Istirahat</th><th>Pulang</th><th>Telat</th></tr></thead><tbody id="uRows"></tbody></table></div>
+    </section>
+    <section class="card"><h2>Pengajuan cuti saya</h2><div class="scroll"><table><thead><tr><th>Tanggal</th><th>Jenis</th><th>Alasan</th><th>Status</th></tr></thead><tbody id="uCuti"></tbody></table></div></section>
+  </main>
+
+  <!-- ADMIN -->
+  <main id="vAdmin" class="hide">
+    <div class="tabs" id="aTabs">
+      <button data-p="pLap" class="on">Laporan</button><button data-p="pUser">Pengguna</button><button data-p="pCuti">Cuti</button><button data-p="pDet">Detail & Foto</button>
+    </div>
+    <section class="card" id="pLap">
+      <div class="row" style="align-items:center"><h2 style="flex:3;margin:0">Laporan bulanan</h2><input type="month" id="lBulan" style="max-width:180px"><button id="bCsv" style="max-width:140px">Unduh CSV</button></div>
+      <p class="note" id="lInfo"></p>
+      <div class="scroll"><table><thead><tr><th>Nama</th><th>Hadir</th><th>Terlambat</th><th>Cuti</th><th>Alpha</th><th>Total jam kerja</th><th>Total istirahat</th></tr></thead><tbody id="lRows"></tbody></table></div>
+    </section>
+    <section class="card hide" id="pUser">
+      <h2>Buat pengguna</h2>
+      <form id="fUser"><div class="row">
+        <div><label for="un">Nama lengkap</label><input id="un" required></div>
+        <div><label for="uu">Username</label><input id="uu" required autocomplete="off"></div>
+        <div><label for="up">Password (min 8)</label><input id="up" type="text" required autocomplete="off"></div>
+        <div><label for="ur">Peran</label><select id="ur"><option value="user">Karyawan</option><option value="admin">Admin</option></select></div>
+        <div style="flex:0"><button class="pri">Buat</button></div></div></form>
+      <h2 style="margin-top:22px">Daftar pengguna</h2>
+      <div class="scroll"><table><thead><tr><th>Nama</th><th>Username</th><th>Peran</th><th>Wajah</th><th>2FA</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="usRows"></tbody></table></div>
+    </section>
+    <section class="card hide" id="pCuti"><h2>Pengajuan cuti</h2>
+      <div class="scroll"><table><thead><tr><th>Nama</th><th>Tanggal</th><th>Jenis</th><th>Alasan</th><th>Status</th><th>Aksi</th></tr></thead><tbody id="cRows"></tbody></table></div></section>
+    <section class="card hide" id="pDet">
+      <div class="row"><div><label for="dUser">Karyawan</label><select id="dUser"></select></div><div><label for="dBulan">Bulan</label><input type="month" id="dBulan"></div></div>
+      <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Tanggal</th><th>Masuk</th><th>Mulai ist.</th><th>Selesai ist.</th><th>Pulang</th><th>Telat</th><th>Skor</th><th>Foto (Drive)</th></tr></thead><tbody id="dRows"></tbody></table></div>
+      <p class="note">Foto tersimpan di folder Google Drive pemilik script; tautan hanya bisa dibuka akun Google yang punya akses.</p>
+    </section>
+  </main>
+</div>
+
+<!-- MODAL -->
+<div class="modal hide" id="modal"><div class="card" id="modalBody"></div></div>
+<div id="toast" class="hide"></div>
+
+<script src="config.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/dist/face-api.js"></script>
+<script>
+// ================== KONFIGURASI ==================
+// API_URL diisi di file config.js (cukup edit file itu saja)
+const API_URL = (window.APP_CONFIG && window.APP_CONFIG.API_URL) || 'GANTI_DENGAN_URL_WEB_APP_APPS_SCRIPT';
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.15/model/';
+// =================================================
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const S = { token: sessionStorage.getItem('tk') || '', user: null, cfg: null, stream: null, modelsReady: null };
+const TIPE_LABEL = { masuk: 'Jam masuk', istirahatMulai: 'Mulai istirahat', istirahatSelesai: 'Selesai istirahat', pulang: 'Jam pulang' };
+
+function toast(msg, err) {
+  const t = $('toast'); t.textContent = msg; t.className = err ? 'err' : ''; clearTimeout(toast.h);
+  toast.h = setTimeout(() => t.classList.add('hide'), err ? 5000 : 2800);
+}
+async function api(action, data = {}) {
+  if (API_URL.startsWith('GANTI')) throw new Error('API_URL belum diisi di index.html');
+  const res = await fetch(API_URL, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action, token: S.token, ...data }) });
+  const j = await res.json();
+  if (!j.ok) { if (j.error === 'SESI_HABIS') { clearSession(); showLogin(); throw new Error('Sesi habis, silakan login lagi'); } throw new Error(j.error); }
+  return j.data;
+}
+function clearSession() { S.token = ''; S.user = null; sessionStorage.removeItem('tk'); stopCam(); }
+const fmtMin = (m) => { m = Math.round(m || 0); return Math.floor(m / 60) + 'j ' + String(m % 60).padStart(2, '0') + 'm'; };
+const monthNow = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); };
+const hm = (t) => (t ? t.slice(0, 5) : '–');
+
+// ---------- Login / Logout ----------
+function showLogin() { $('app').classList.add('hide'); $('login').classList.remove('hide'); $('lp').value = ''; $('fLogin').classList.remove('hide'); $('fOtp').classList.add('hide'); S.otp = null; }
+$('fLogin').onsubmit = async (e) => {
+  e.preventDefault(); $('bLogin').disabled = true;
+  try {
+    const d = await api('login', { username: $('lu').value, password: $('lp').value });
+    if (d.langkah) showOtp(d); else finishLogin(d);
+  } catch (err) { toast(err.message, true); } finally { $('bLogin').disabled = false; }
+};
+function finishLogin(d) { S.token = d.token; sessionStorage.setItem('tk', d.token); S.user = d.user; S.cfg = d.config; startApp(); }
+function b32(bytes) {
+  const A = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'; let bits = 0, val = 0, out = '';
+  for (const b of bytes) { val = (val << 8) | b; bits += 8; while (bits >= 5) { out += A[(val >>> (bits - 5)) & 31]; bits -= 5; } val &= (1 << bits) - 1; }
+  return out;
+}
+function showOtp(d) {
+  S.otp = { tmp: d.tmp, mode: d.langkah, secret: '' };
+  $('fLogin').classList.add('hide'); $('fOtp').classList.remove('hide'); $('otpKode').value = ''; $('lp').value = '';
+  $('otpJudul').textContent = d.langkah === 'setup' ? 'Aktifkan Google Authenticator' : 'Verifikasi 2 langkah';
+  $('otpHint').textContent = d.langkah === 'setup' ? 'Akun Anda wajib memakai verifikasi 2 langkah. Cukup diatur sekali.' : 'Buka Google Authenticator, lalu masukkan kode 6 angka untuk akun ini.';
+  $('otpSetup').classList.toggle('hide', d.langkah !== 'setup');
+  if (d.langkah === 'setup') {
+    S.otp.secret = b32(crypto.getRandomValues(new Uint8Array(20))); // kunci dibuat di perangkat ini, tidak lewat pihak lain
+    $('otpKey').textContent = S.otp.secret;
+    const uri = 'otpauth://totp/' + encodeURIComponent('Absensi Wajah') + ':' + encodeURIComponent(d.username) + '?secret=' + S.otp.secret + '&issuer=' + encodeURIComponent('Absensi Wajah') + '&algorithm=SHA1&digits=6&period=30';
+    $('qr').innerHTML = '';
+    if (window.QRCode) new QRCode($('qr'), { text: uri, width: 180, height: 180 }); else $('qr').textContent = 'QR gagal dimuat. Pakai kunci manual di bawah.';
+  }
+  $('otpKode').focus();
+}
+$('fOtp').onsubmit = async (e) => {
+  e.preventDefault(); $('bOtp').disabled = true;
+  try { const d = await api('login2', { tmp: S.otp.tmp, kode: $('otpKode').value, secret: S.otp.secret }); finishLogin(d); }
+  catch (err) { toast(err.message, true); $('otpKode').value = ''; if (/login ulang|habis/i.test(err.message)) showLogin(); }
+  finally { $('bOtp').disabled = false; }
+};
+$('otpBatal').onclick = () => showLogin();
+$('bLogout').onclick = async () => { try { await api('logout'); } catch (_) {} clearSession(); showLogin(); };
+$('bPass').onclick = () => {
+  openModal(`<h2>Ganti password</h2><label for="pl">Password lama</label><input id="pl" type="password"><label for="pb">Password baru (min 8)</label><input id="pb" type="password">
+  <div class="row" style="margin-top:14px"><button id="mx">Batal</button><button class="pri" id="mo">Simpan</button></div>`);
+  $('mx').onclick = closeModal;
+  $('mo').onclick = async () => { try { await api('gantiPassword', { lama: $('pl').value, baru: $('pb').value }); closeModal(); toast('Password diganti'); } catch (e) { toast(e.message, true); } };
+};
+function openModal(html) { $('modalBody').innerHTML = html; $('modal').classList.remove('hide'); }
+function closeModal() { if (S.user && S.user.role === 'admin') stopCam(); $('modal').classList.add('hide'); $('modalBody').innerHTML = ''; }
+
+async function startApp() {
+  $('login').classList.add('hide'); $('app').classList.remove('hide');
+  $('who').textContent = S.user.nama + (S.user.role === 'admin' ? ' (admin)' : '');
+  $('vUser').classList.toggle('hide', S.user.role !== 'user');
+  $('vAdmin').classList.toggle('hide', S.user.role !== 'admin');
+  if (S.user.role === 'admin') initAdmin(); else initUser();
+}
+
+// ---------- Kamera & wajah ----------
+function loadModels() {
+  if (!S.modelsReady) S.modelsReady = Promise.all([
+    faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL), faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL), faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)]);
+  return S.modelsReady;
+}
+async function startCam(video, msgEl) {
+  stopCam();
+  try {
+    msgEl.textContent = 'Memuat model wajah…';
+    await loadModels();
+    S.stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 }, audio: false });
+    video.srcObject = S.stream; await video.play();
+    msgEl.textContent = 'Kamera siap. Hadapkan wajah ke kamera.'; return true;
+  } catch (e) {
+    msgEl.textContent = 'Kamera/model gagal: ' + (e.name === 'NotAllowedError' ? 'izin kamera ditolak' : e.message); return false;
+  }
+}
+function stopCam() { if (S.stream) { S.stream.getTracks().forEach((t) => t.stop()); S.stream = null; } }
+async function detect(video) {
+  const opt = new faceapi.TinyFaceDetectorOptions({ inputSize: 320, scoreThreshold: 0.5 });
+  const all = await faceapi.detectAllFaces(video, opt).withFaceLandmarks().withFaceDescriptors();
+  if (all.length === 0) throw new Error('Wajah tidak terdeteksi. Perbaiki pencahayaan / posisi.');
+  if (all.length > 1) throw new Error('Terdeteksi lebih dari satu wajah.');
+  return Array.from(all[0].descriptor).map((n) => Math.round(n * 1e4) / 1e4);
+}
+function snapshot(video) {
+  const c = document.createElement('canvas'); const w = 480; c.width = w; c.height = Math.round((w * video.videoHeight) / video.videoWidth) || 360;
+  const x = c.getContext('2d'); x.translate(c.width, 0); x.scale(-1, 1); x.drawImage(video, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', 0.7);
+}
+async function captureEnroll(video, msgEl, n = 3) {
+  const out = [];
+  for (let i = 1; i <= n; i++) {
+    msgEl.textContent = `Mengambil sampel ${i}/${n}… tetap menghadap kamera`;
+    await new Promise((r) => setTimeout(r, 800));
+    out.push(await detect(video));
+  }
+  return out;
+}
+
+// ---------- KARYAWAN ----------
+let clockTimer;
+function initUser() {
+  clearInterval(clockTimer);
+  const tick = () => { const d = new Date(); $('clock').textContent = d.toLocaleTimeString('id-ID', { hour12: false }); $('tgl').textContent = d.toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + ` · jam masuk ${S.cfg.jamMasuk}`; };
+  tick(); clockTimer = setInterval(tick, 1000);
+  $('uBulan').value = monthNow(); $('uBulan').onchange = loadRiwayat;
+  startCam($('vid'), $('camMsg'));
+  refreshUser();
+}
+async function refreshUser() {
+  try {
+    const me = await api('me'); S.user = me.user;
+    $('enrollBox').classList.toggle('hide', S.user.punyaWajah); $('actBox').classList.toggle('hide', !S.user.punyaWajah);
+    const [h] = await Promise.all([api('hariIni'), loadRiwayat(), loadCuti()]);
+    renderToday(h);
+  } catch (e) { toast(e.message, true); }
+}
+function renderToday(h) {
+  const a = h.absen || {};
+  $('today').innerHTML = h.cuti ? '<span class="tag warn">Anda sedang cuti hari ini</span>' : `
+    <div class="stats"><div class="stat"><span>Masuk</span><b>${hm(a.masuk)}</b></div><div class="stat"><span>Mulai istirahat</span><b>${hm(a.istirahatMulai)}</b></div>
+    <div class="stat"><span>Selesai istirahat</span><b>${hm(a.istirahatSelesai)}</b></div><div class="stat"><span>Pulang</span><b>${hm(a.pulang)}</b></div></div>
+    ${a.terlambat === 'Ya' ? '<p><span class="tag bad">Terlambat</span></p>' : a.masuk ? '<p><span class="tag ok">Tepat waktu</span></p>' : ''}`;
+  const dis = { masuk: !!h.absen || h.cuti, istirahatMulai: !a.masuk || !!a.istirahatMulai || !!a.pulang, istirahatSelesai: !a.istirahatMulai || !!a.istirahatSelesai, pulang: !a.masuk || !!a.pulang || (a.istirahatMulai && !a.istirahatSelesai) };
+  document.querySelectorAll('#actBox button').forEach((b) => (b.disabled = !!dis[b.dataset.t]));
+}
+document.querySelectorAll('#actBox button').forEach((b) => (b.onclick = async () => {
+  const btns = document.querySelectorAll('#actBox button'); btns.forEach((x) => (x.disabled = true));
+  try {
+    $('camMsg').textContent = 'Memindai wajah…';
+    const descriptor = await detect($('vid')); const foto = snapshot($('vid'));
+    $('camMsg').textContent = 'Memverifikasi & menyimpan ke Drive…';
+    const h = await api('absen', { tipe: b.dataset.t, descriptor, foto });
+    renderToday(h); toast(TIPE_LABEL[b.dataset.t] + ' tercatat ✔'); $('camMsg').textContent = 'Berhasil.'; loadRiwayat();
+  } catch (e) { toast(e.message, true); $('camMsg').textContent = e.message; try { renderToday(await api('hariIni')); } catch (_) {} }
+}));
+$('bEnrollSelf').onclick = async () => {
+  $('bEnrollSelf').disabled = true;
+  try { const d = await captureEnroll($('vid'), $('camMsg')); await api('daftarWajah', { descriptors: d }); toast('Wajah terdaftar'); await refreshUser(); }
+  catch (e) { toast(e.message, true); $('camMsg').textContent = e.message; } finally { $('bEnrollSelf').disabled = false; }
+};
+async function loadRiwayat() {
+  const d = await api('riwayat', { bulan: $('uBulan').value || monthNow() }); const r = d.ringkasan;
+  $('uStats').innerHTML = [['Hadir', r.hadir + ' / ' + r.hariKerja + ' hari'], ['Terlambat', r.terlambat + 'x'], ['Cuti', r.cuti + ' hari'], ['Alpha', r.alpha + ' hari'], ['Total jam kerja', fmtMin(r.menitKerja)], ['Total istirahat', fmtMin(r.menitIstirahat)]]
+    .map(([k, v]) => `<div class="stat"><span>${k}</span><b style="font-size:18px">${v}</b></div>`).join('');
+  $('uRows').innerHTML = d.rows.map((a) => `<tr><td>${esc(a.tanggal)}</td><td>${hm(a.masuk)}</td><td>${hm(a.istirahatMulai)} – ${hm(a.istirahatSelesai)}</td><td>${hm(a.pulang)}</td><td>${a.terlambat === 'Ya' ? '<span class="tag bad">Ya</span>' : '–'}</td></tr>`).join('') || '<tr><td colspan="5" class="note">Belum ada data.</td></tr>';
+}
+const stTag = (s) => `<span class="tag ${s === 'Disetujui' ? 'ok' : s === 'Ditolak' ? 'bad' : 'warn'}">${esc(s)}</span>`;
+async function loadCuti() {
+  const l = await api('cutiSaya');
+  $('uCuti').innerHTML = l.map((c) => `<tr><td>${esc(c.mulai)} → ${esc(c.selesai)}</td><td>${esc(c.jenis)}</td><td style="white-space:normal">${esc(c.alasan)}</td><td>${stTag(c.status)}</td></tr>`).join('') || '<tr><td colspan="4" class="note">Belum ada pengajuan.</td></tr>';
+}
+$('fCuti').onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api('cutiAjukan', { mulai: $('cm').value, selesai: $('cs').value, jenis: $('cj').value, alasan: $('ca').value }); toast('Pengajuan terkirim'); $('fCuti').reset(); loadCuti(); }
+  catch (err) { toast(err.message, true); }
+};
+
+// ---------- ADMIN ----------
+let lastLap = null;
+function initAdmin() {
+  $('lBulan').value = $('dBulan').value = monthNow();
+  loadLaporan(); loadUsers();
+}
+$('aTabs').onclick = (e) => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('#aTabs button').forEach((x) => x.classList.toggle('on', x === b));
+  ['pLap', 'pUser', 'pCuti', 'pDet'].forEach((p) => $(p).classList.toggle('hide', p !== b.dataset.p));
+  if (b.dataset.p === 'pCuti') loadCutiAdmin(); if (b.dataset.p === 'pLap') loadLaporan(); if (b.dataset.p === 'pDet') loadDetail();
+};
+$('lBulan').onchange = loadLaporan;
+async function loadLaporan() {
+  try {
+    const d = await api('laporan', { bulan: $('lBulan').value }); lastLap = d;
+    $('lInfo').textContent = `Hari kerja bulan ini: ${d.hariKerjaSebulan}. Alpha dihitung dari hari kerja yang sudah lewat tanpa absen dan tanpa cuti disetujui.`;
+    $('lRows').innerHTML = d.rows.map((r) => `<tr><td>${esc(r.nama)}</td><td>${r.hadir}</td><td>${r.terlambat}</td><td>${r.cuti}</td><td>${r.alpha}</td><td>${fmtMin(r.menitKerja)}</td><td>${fmtMin(r.menitIstirahat)}</td></tr>`).join('') || '<tr><td colspan="7" class="note">Belum ada karyawan aktif.</td></tr>';
+  } catch (e) { toast(e.message, true); }
+}
+$('bCsv').onclick = () => {
+  if (!lastLap) return;
+  const head = ['Nama', 'Hadir', 'Terlambat', 'Cuti (hari)', 'Alpha (hari)', 'Total jam kerja (menit)', 'Total istirahat (menit)'];
+  const q = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+  const csv = [head, ...lastLap.rows.map((r) => [r.nama, r.hadir, r.terlambat, r.cuti, r.alpha, Math.round(r.menitKerja), Math.round(r.menitIstirahat)])].map((r) => r.map(q).join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + csv], { type: 'text/csv' })); a.download = `laporan-absensi-${lastLap.bulan}.csv`; a.click();
+};
+let USERS = [];
+async function loadUsers() {
+  try {
+    USERS = await api('userList');
+    $('usRows').innerHTML = USERS.map((u) => `<tr><td>${esc(u.nama)}</td><td>${esc(u.username)}</td><td>${u.role === 'admin' ? 'Admin' : 'Karyawan'}</td>
+      <td>${u.role === 'admin' ? '–' : u.punyaWajah ? '<span class="tag ok">Terdaftar</span>' : '<span class="tag warn">Belum</span>'}</td><td>${u.totp ? '<span class="tag ok">Aktif</span>' : '<span class="tag warn">Belum</span>'}</td><td>${u.aktif ? '<span class="tag ok">Aktif</span>' : '<span class="tag bad">Nonaktif</span>'}</td>
+      <td>${u.role === 'user' ? `<button data-a="face" data-id="${u.id}">Daftar wajah</button> <button data-a="rface" data-id="${u.id}">Reset wajah</button> ` : ''}<button data-a="pw" data-id="${u.id}">Reset password</button> <button data-a="r2fa" data-id="${u.id}">Reset 2FA</button> <button class="bad" data-a="toggle" data-id="${u.id}">${u.aktif ? 'Nonaktifkan' : 'Aktifkan'}</button></td></tr>`).join('');
+    $('dUser').innerHTML = USERS.filter((u) => u.role === 'user').map((u) => `<option value="${u.id}">${esc(u.nama)}</option>`).join('');
+  } catch (e) { toast(e.message, true); }
+}
+$('fUser').onsubmit = async (e) => {
+  e.preventDefault();
+  try { await api('userBuat', { nama: $('un').value, username: $('uu').value, password: $('up').value, role: $('ur').value }); toast('Pengguna dibuat'); $('fUser').reset(); loadUsers(); }
+  catch (err) { toast(err.message, true); }
+};
+$('usRows').onclick = async (e) => {
+  const b = e.target.closest('button'); if (!b) return; const u = USERS.find((x) => x.id === b.dataset.id); if (!u) return;
+  try {
+    if (b.dataset.a === 'toggle') { await api('userUbah', { id: u.id, aktif: !u.aktif }); loadUsers(); }
+    else if (b.dataset.a === 'r2fa') { await api('userUbah', { id: u.id, resetTotp: true }); toast('2FA direset. Pengguna mendaftar ulang saat login berikutnya.'); loadUsers(); }
+    else if (b.dataset.a === 'rface') { await api('userUbah', { id: u.id, resetWajah: true }); toast('Wajah direset'); loadUsers(); }
+    else if (b.dataset.a === 'pw') {
+      openModal(`<h2>Reset password: ${esc(u.nama)}</h2><label for="np">Password baru (min 8)</label><input id="np" type="text"><div class="row" style="margin-top:14px"><button id="mx">Batal</button><button class="pri" id="mo">Simpan</button></div>`);
+      $('mx').onclick = closeModal; $('mo').onclick = async () => { try { await api('userUbah', { id: u.id, passwordBaru: $('np').value }); closeModal(); toast('Password direset'); } catch (er) { toast(er.message, true); } };
+    } else if (b.dataset.a === 'face') {
+      openModal(`<h2>Daftarkan wajah: ${esc(u.nama)}</h2><div class="cam"><video id="mv" autoplay playsinline muted></video><div class="msg" id="mm"></div></div>
+        <div class="row" style="margin-top:14px"><button id="mx">Tutup</button><button class="pri" id="mo">Ambil 3 sampel</button></div>`);
+      $('mx').onclick = closeModal; await startCam($('mv'), $('mm'));
+      $('mo').onclick = async () => { $('mo').disabled = true; try { const d = await captureEnroll($('mv'), $('mm')); await api('daftarWajah', { userId: u.id, descriptors: d }); closeModal(); toast('Wajah terdaftar'); loadUsers(); } catch (er) { toast(er.message, true); $('mm').textContent = er.message; $('mo').disabled = false; } };
+    }
+  } catch (err) { toast(err.message, true); }
+};
+async function loadCutiAdmin() {
+  try {
+    const l = await api('cutiSemua');
+    $('cRows').innerHTML = l.map((c) => `<tr><td>${esc(c.nama)}</td><td>${esc(c.mulai)} → ${esc(c.selesai)}</td><td>${esc(c.jenis)}</td><td style="white-space:normal">${esc(c.alasan)}</td><td>${stTag(c.status)}</td>
+      <td>${c.status === 'Menunggu' ? `<button class="pri" data-k="Disetujui" data-id="${c.id}">Setujui</button> <button class="bad" data-k="Ditolak" data-id="${c.id}">Tolak</button>` : esc(c.diputuskanOleh)}</td></tr>`).join('') || '<tr><td colspan="6" class="note">Belum ada pengajuan.</td></tr>';
+  } catch (e) { toast(e.message, true); }
+}
+$('cRows').onclick = async (e) => { const b = e.target.closest('button[data-k]'); if (!b) return; try { await api('cutiPutuskan', { id: b.dataset.id, keputusan: b.dataset.k }); loadCutiAdmin(); } catch (er) { toast(er.message, true); } };
+$('dUser').onchange = $('dBulan').onchange = loadDetail;
+async function loadDetail() {
+  if (!$('dUser').value) { $('dRows').innerHTML = '<tr><td colspan="8" class="note">Belum ada karyawan.</td></tr>'; return; }
+  try {
+    const d = await api('riwayat', { userId: $('dUser').value, bulan: $('dBulan').value });
+    const link = (u, l) => (u ? `<a href="${esc(u)}" target="_blank" rel="noopener">${l}</a>` : '');
+    $('dRows').innerHTML = d.rows.map((a) => `<tr><td>${esc(a.tanggal)}</td><td>${hm(a.masuk)}</td><td>${hm(a.istirahatMulai)}</td><td>${hm(a.istirahatSelesai)}</td><td>${hm(a.pulang)}</td><td>${a.terlambat === 'Ya' ? '<span class="tag bad">Ya</span>' : '–'}</td><td>${esc(a.skorWajah)}</td>
+      <td>${link(a.fotoMasuk, 'Masuk')} ${link(a.fotoIstirahatMulai, 'Ist.1')} ${link(a.fotoIstirahatSelesai, 'Ist.2')} ${link(a.fotoPulang, 'Pulang')}</td></tr>`).join('') || '<tr><td colspan="8" class="note">Tidak ada data.</td></tr>';
+  } catch (e) { toast(e.message, true); }
+}
+
+// ---------- Boot ----------
+(async function () {
+  if (S.token) { try { const me = await api('me'); S.user = me.user; S.cfg = me.config; return startApp(); } catch (_) {} }
+  showLogin();
+})();
+</script>
+</body>
+</html>
