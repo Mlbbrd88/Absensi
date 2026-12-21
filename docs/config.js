@@ -5,5 +5,5 @@
 //  (bentuknya: https://script.google.com/macros/s/.....ting/exec)
 // ==============================================
 window.APP_CONFIG = {
-  API_URL: 'GANTI_DENGAN_URL_WEB_APP_APPS_SCRIPT'
+  API_URL: 'https://script.google.com/macros/s/AKfycbyetPIvDO8FA5xic4XtsWE57QIELY1vOW8LtkAJVWvwnQ-Ciqe5EvDYpJeUs_ps1-VGNw/exec'
 };
